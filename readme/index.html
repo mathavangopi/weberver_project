@@ -1,0 +1,215 @@
+#!/bin/bash
+
+# Update system
+dnf update -y
+
+# Install Apache
+dnf install httpd -y
+
+# Start Apache
+systemctl enable httpd
+systemctl start httpd
+
+# Get EC2 Instance Metadata (IMDSv2)
+TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" \
+-H "X-aws-ec2-metadata-token-ttl-seconds: 21600")
+
+PUBLIC_IP=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" \
+http://169.254.169.254/latest/meta-data/public-ipv4)
+
+PRIVATE_IP=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" \
+http://169.254.169.254/latest/meta-data/local-ipv4)
+
+INSTANCE_ID=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" \
+http://169.254.169.254/latest/meta-data/instance-id)
+
+HOSTNAME=$(hostname)
+
+# Create Website
+cat <<EOF > /var/www/html/index.html
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>AWS Cloud Web Server</title>
+
+<style>
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #141e30, #243b55);
+    color: white;
+    min-height: 100vh;
+}
+
+header {
+    background: #0f172a;
+    padding: 25px;
+    text-align: center;
+    border-bottom: 2px solid #38bdf8;
+}
+
+header h1 {
+    color: #38bdf8;
+    font-size: 30px;
+}
+
+header p {
+    margin-top: 10px;
+    color: #cbd5e1;
+}
+
+.container {
+    max-width: 1100px;
+    margin: 60px auto;
+    padding: 20px;
+}
+
+.hero {
+    text-align: center;
+    margin-bottom: 45px;
+}
+
+.hero h2 {
+    font-size: 36px;
+    margin-bottom: 15px;
+}
+
+.hero p {
+    color: #cbd5e1;
+    font-size: 17px;
+}
+
+.status {
+    display: inline-block;
+    background: #064e3b;
+    color: #4ade80;
+    padding: 10px 20px;
+    border-radius: 30px;
+    margin-top: 20px;
+    border: 1px solid #22c55e;
+}
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 25px;
+}
+
+.card {
+    background: rgba(255,255,255,0.08);
+    padding: 30px 20px;
+    border-radius: 15px;
+    border: 1px solid rgba(255,255,255,0.15);
+    transition: 0.3s;
+}
+
+.card:hover {
+    transform: translateY(-8px);
+    background: rgba(56,189,248,0.15);
+}
+
+.card h3 {
+    color: #38bdf8;
+    margin-bottom: 18px;
+    font-size: 19px;
+}
+
+.card p {
+    color: #e2e8f0;
+    font-size: 15px;
+    word-break: break-all;
+}
+
+.label {
+    color: #94a3b8;
+    font-size: 13px;
+    margin-bottom: 10px;
+}
+
+footer {
+    text-align: center;
+    padding: 30px;
+    color: #94a3b8;
+    border-top: 1px solid #334155;
+    margin-top: 60px;
+}
+
+footer span {
+    color: #38bdf8;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>AWS CLOUD INFRASTRUCTURE</h1>
+    <p>EC2 Web Server | Apache | Amazon Linux 2023</p>
+</header>
+
+<div class="container">
+
+    <div class="hero">
+
+        <h2>Welcome to My AWS Web Server</h2>
+
+        <p>Your website is successfully hosted on Amazon EC2.</p>
+
+        <div class="status">
+            ● SERVER STATUS: ONLINE
+        </div>
+
+    </div>
+
+    <div class="cards">
+
+        <div class="card">
+            <h3>🌐 Public IP Address</h3>
+            <div class="label">INTERNET ADDRESS</div>
+            <p>${PUBLIC_IP:-Not Assigned}</p>
+        </div>
+
+        <div class="card">
+            <h3>🔒 Private IP Address</h3>
+            <div class="label">INTERNAL NETWORK</div>
+            <p>${PRIVATE_IP}</p>
+        </div>
+
+        <div class="card">
+            <h3>💻 Instance ID</h3>
+            <div class="label">AWS EC2 INSTANCE</div>
+            <p>${INSTANCE_ID}</p>
+        </div>
+
+        <div class="card">
+            <h3>🖥 Hostname</h3>
+            <div class="label">SERVER HOSTNAME</div>
+            <p>${HOSTNAME}</p>
+        </div>
+
+    </div>
+
+</div>
+
+<footer>
+    <p>Powered by <span>Amazon Web Services</span></p>
+    <p>Designed & Hosted on AWS EC2</p>
+</footer>
+
+</body>
+</html>
+EOF
+
+# Restart Apache
+systemctl restart httpd
